@@ -40,7 +40,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libc6-dev libgl1-mesa-dev libxcursor-dev libxi-dev \
-            libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config xvfb
+            libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config
       - name: Build
         run: |
           case "$GITHUB_REF" in refs/tags/v*) version="$GITHUB_REF_NAME" ;; *) version="dev-${GITHUB_SHA::7}" ;; esac
@@ -55,12 +55,11 @@ jobs:
           echo "PACKAGE_DIR=$dir" >> "$GITHUB_ENV"
           echo "PACKAGE_NAME=$name" >> "$GITHUB_ENV"
           echo "EXT=$ext" >> "$GITHUB_ENV"
-      # The client needs a display even to print its flags, so Linux runs it
-      # under Xvfb. The renderer turns an all-zero snapshot into a PNG.
+      # The runners have no display: the client must still print its flags.
+      # The renderer turns an all-zero snapshot into a PNG.
       - name: Smoke test
         run: |
-          run=(); [ "$RUNNER_OS" = Linux ] && run=(xvfb-run -a)
-          "${run[@]}" "$PACKAGE_DIR/clementina-video-client$EXT" -h > usage.txt 2>&1 || true
+          "$PACKAGE_DIR/clementina-video-client$EXT" -h > usage.txt 2>&1 || true
           cat usage.txt
           grep -q 'Usage of' usage.txt
           "$PACKAGE_DIR/clementina-render$EXT" --version
@@ -107,6 +106,8 @@ jobs:
           sha256sum * > SHA256SUMS
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
+          # A draft until the files are attached: installs take the newest published release.
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes "${prerelease[@]}"
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --draft --generate-notes "${prerelease[@]}"
           gh release upload "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
